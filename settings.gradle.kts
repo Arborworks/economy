@@ -1,4 +1,4 @@
-rootProject.name = "medieval-economy"
+rootProject.name = "economy"
 
 // The mod compiles against arbor's api from a checkout of arbor (a composite build), so there is
 // nothing to publish: -ParborRepo=PATH or ARBOR_REPO=PATH, default ../arbor (or the older ../mc-arbor) next to this repo.

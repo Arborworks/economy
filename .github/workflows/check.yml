@@ -1,4 +1,4 @@
-# The medieval-economy gate, run by localci on the maintainer's machine (the game jars, a JDK 25, the EULA-accepted
+# The economy gate, run by localci on the maintainer's machine (the game jars, a JDK 25, the EULA-accepted
 # test server folder and an mc-arbor checkout are there, never on GitHub). On GitHub
 # the job is skipped by its `if` (no hosted runner is started, no minutes are used): localci runs it
 # as actor `localci` and posts the result as the `localci` check on the PR.
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       # localci jobs get no GitHub credentials, so mc-arbor is cloned from the machine's own checkout
       # (ARBOR_LOCAL_REPO, default /root/mc-arbor) at its last-fetched origin/main, printed below.
-      - name: mc-arbor main (from the local checkout's origin/main; medieval-economy builds and runs against it)
+      - name: mc-arbor main (from the local checkout's origin/main; economy builds and runs against it)
         run: |
           SRC="${ARBOR_LOCAL_REPO:-/root/mc-arbor}"
           git clone -q --no-checkout "$SRC" "$RUNNER_TEMP/mc-arbor"

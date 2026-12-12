@@ -1,10 +1,10 @@
-# Takes the README screenshots of medieval-economy (docs/media/) with the real 26.3 client, using
+# Takes the README screenshots of economy (docs/media/) with the real 26.3 client, using
 # arbor's scripts/run-test-client.sh. Sourced by it once the player is in the world with no screen open.
 #
 # Rerun (JDK 25, an arbor 0.4.0 checkout, the game files fetched as arbor's README describes):
 #   JAVA_HOME=<jdk 25> ARBOR_REPO=<arbor checkout> ARBOR_SKIP_SERVER=1 ./check.sh      # builds the jar
 #   JAVA_HOME=<jdk 25> ARBOR_PORT=<free port> ARBOR_PACK_PORT=<free port> ARBOR_DISPLAY=:<free> \
-#     ARBOR_SHOTS=<empty folder> ARBOR_SERVER_MODS="$PWD/build/libs/medieval-economy.jar" \
+#     ARBOR_SHOTS=<empty folder> ARBOR_SERVER_MODS="$PWD/build/libs/economy.jar" \
 #     ARBOR_CLIENT_STEPS=$PWD/scripts/doc-shots-steps.sh <arbor checkout>/scripts/run-test-client.sh
 # Then crop each shot to the game window (854x480 at +85+80) and strip metadata:
 #   convert in.png -crop 854x480+85+80 +repage -strip -define png:compression-level=9 out.png

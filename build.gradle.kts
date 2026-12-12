@@ -1,4 +1,4 @@
-// medieval-economy: a coin purse and a coin item for arbor, built on its public API only. Same compiler rules as
+// economy: a coin purse and a coin item for arbor, built on its public API only. Same compiler rules as
 // arbor: --release 21, -Xlint:all -Werror, reproducible jar. No third-party dependencies.
 plugins { java }
 
@@ -23,7 +23,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.jar {
-    archiveFileName.set("medieval-economy.jar")
+    archiveFileName.set("economy.jar")
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
 }

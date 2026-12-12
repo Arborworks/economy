@@ -1,11 +1,11 @@
-# Medieval Economy (Arbor mod)
+# Economy (Arbor mod)
 
 A port of the Spigot plugin [Medieval-Economy](https://github.com/Dans-Plugins/Medieval-Economy)
 to [Arbor](https://github.com/Arborworks) on Minecraft 26.3. Every player has a virtual
 coinpurse, and coins can also be held as a physical item.
 
 The coin is a **virtual item**: a vanilla gold nugget with a custom name, lore and an
-`arbor_id` of `medieval-economy:coin`. No game files are changed.
+`arbor_id` of `economy:coin`. No game files are changed.
 
 ![A new player with the starter kit in the hotbar (50 Gold Coins, bread, a writable book) and /balance answering "You have 0 coins in your coinpurse"](docs/media/balance-and-starter-kit.png)
 
@@ -45,7 +45,7 @@ A new player gets `starter-coins` coins as items (the purse itself starts empty)
 
 ## Config
 
-`config/medieval-economy.properties`, written with defaults on first load and read at startup
+`config/economy.properties`, written with defaults on first load and read at startup
 (restart to apply changes):
 
 | Key | Default |
@@ -61,7 +61,7 @@ A new player gets `starter-coins` coins as items (the purse itself starts empty)
 
 ## Data and safety
 
-Each purse is `arbor-data/medieval-economy/players/<uuid>.properties` (`coins=<n>`), written by
+Each purse is `arbor-data/economy/players/<uuid>.properties` (`coins=<n>`), written by
 Arbor's `DataStore` as temp file plus atomic rename. A record that cannot be parsed, or is
 negative, is never overwritten: the command fails and the file is left for you to look at.
 Deposits credit the purse first and then take the coins, and revert the credit if taking fails.
@@ -71,7 +71,7 @@ moment (it cannot destroy coins).
 
 ## If you remove the mod
 
-Delete `mods/medieval-economy.jar`. The world loads on the plain game; coins in inventories stay
+Delete `mods/economy.jar`. The world loads on the plain game; coins in inventories stay
 as named gold nuggets (the `arbor_id` is inert custom data). Purse balances stay in
 `arbor-data/` untouched, and come back if you reinstall. `check.sh` proves this on a real server.
 
