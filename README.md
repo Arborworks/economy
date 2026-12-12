@@ -7,7 +7,15 @@ coinpurse, and coins can also be held as a physical item.
 The coin is a **virtual item**: a vanilla gold nugget with a custom name, lore and an
 `arbor_id` of `medieval-economy:coin`. No game files are changed.
 
+![A new player with the starter kit in the hotbar (50 Gold Coins, bread, a writable book) and /balance answering "You have 0 coins in your coinpurse"](docs/media/balance-and-starter-kit.png)
+
+*A new player's first moments: the starter kit in the hotbar, and an empty coinpurse.*
+
 ## Commands
+
+The coin is a real item with a name and lore. Hovering it in the inventory shows them:
+
+![The Gold Coin tooltip in the inventory: name, "The currency of the Continent." and the list of commands](docs/media/coin-tooltip.png)
 
 | Command | What it does |
 | --- | --- |
@@ -17,7 +25,23 @@ The coin is a **virtual item**: a vanilla gold nugget with a custom name, lore a
 | `/econ [help]` | List the commands. |
 | `/econ createcurrency [n]` | Operators (level 2): conjure `n` coins (default 1). |
 
-A new player gets a purse with `starter-coins` coins, some bread and a writable book.
+A new player gets `starter-coins` coins as items (the purse itself starts empty), some bread and a writable book.
+
+`/deposit` moves the coins in your hand into the purse:
+
+![/deposit with 50 coins in hand: "Deposited 50 coins. You now have 50 in your coinpurse."](docs/media/deposit.png)
+
+`/withdraw <amount>` turns purse coins back into items:
+
+![/withdraw 10: "Withdrew 10 coins. 40 left in your coinpurse.", with 10 coins now in the hotbar](docs/media/withdraw.png)
+
+`/econ help` lists the commands:
+
+![The /econ help reply listing /balance, /deposit, /withdraw and /econ createcurrency](docs/media/econ-help.png)
+
+`/econ createcurrency [n]` (operators only) conjures coins straight into the inventory:
+
+![/econ createcurrency 5 as an operator: "5 currency created." and the coin stack in the hotbar grown by 5](docs/media/econ-createcurrency.png)
 
 ## Config
 
