@@ -1,4 +1,4 @@
-package dev.danielstephenson.arbor.medievaleconomy;
+package dev.danielstephenson.arbor.economy;
 
 import dev.danielstephenson.arbor.api.ArborMod;
 import dev.danielstephenson.arbor.api.ArgType;
@@ -23,8 +23,8 @@ import java.util.Optional;
  * {@code /withdraw <amount>} (purse into coin items), {@code /econ help|createcurrency}. New players get a
  * starter kit and an empty purse once.
  */
-public final class MedievalEconomy implements ArborMod {
-    static final String COIN_ID = "medieval-economy:coin";
+public final class Economy implements ArborMod {
+    static final String COIN_ID = "economy:coin";
 
     private ModLogger log;
     private ItemHandle coin;
@@ -32,7 +32,7 @@ public final class MedievalEconomy implements ArborMod {
 
     @Override
     public String id() {
-        return "medieval-economy";
+        return "economy";
     }
 
     @Override

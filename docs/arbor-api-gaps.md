@@ -11,4 +11,4 @@
 3. **No drop hook.** `PlayerDeath` cannot add drops (`PlayerDeath.killer()` exists since 0.4.0 but is not enough). Proposed `PlayerDeath.addDrop(ItemHandle, int)`
    and `Player.dropItem(ItemHandle, int)`. Needed for the death-penalty feature.
 4. **No config reload.** Proposed `ModConfig.reload()` plus a reload event or `/arbor reload <mod>`.
-5. **Only op levels for permissions.** Proposed permission nodes (`sender.hasPermission("medieval-economy.createcurrency")`).
+5. **Only op levels for permissions.** Proposed permission nodes (`sender.hasPermission("economy.createcurrency")`).

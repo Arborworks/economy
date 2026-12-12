@@ -1,4 +1,4 @@
-package dev.danielstephenson.arbor.medievaleconomy;
+package dev.danielstephenson.arbor.economy;
 
 import dev.danielstephenson.arbor.api.DataStore;
 import java.util.Optional;

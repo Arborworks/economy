@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The one-command check for medieval-economy: builds medieval-economy.jar against an arbor checkout (composite build),
+# The one-command check for economy: builds economy.jar against an arbor checkout (composite build),
 # builds arbor's agent, then proves the mod on a real 26.3 server on a fresh temporary world
 # (scripts/run-economy-test.sh), deleted afterwards.
 #
@@ -19,11 +19,11 @@ export MC_SERVER_JAR="${MC_SERVER_JAR:-$DL/jar/server.jar}"
 
 step() { printf '\n== %s\n' "$*"; }
 
-step "build medieval-economy.jar (against $ARBOR_REPO) and the arbor agent"
+step "build economy.jar (against $ARBOR_REPO) and the arbor agent"
 ./gradlew --console=plain -q -ParborRepo="$ARBOR_REPO" jar
 (cd "$ARBOR_REPO" && ./gradlew --console=plain -q jars)
-unzip -l build/libs/medieval-economy.jar | grep -q 'META-INF/services/dev.danielstephenson.arbor.api.ArborMod' \
-  || { echo "medieval-economy.jar has no service file" >&2; exit 1; }
+unzip -l build/libs/economy.jar | grep -q 'META-INF/services/dev.danielstephenson.arbor.api.ArborMod' \
+  || { echo "economy.jar has no service file" >&2; exit 1; }
 
 if [ "${ARBOR_SKIP_SERVER:-}" = 1 ]; then
   step "real server skipped (ARBOR_SKIP_SERVER=1)"
@@ -32,7 +32,7 @@ fi
 
 step "real 26.3 server with the bot (fresh world)"
 [ -f "$MC_SERVER_JAR" ] || { echo "no server jar at $MC_SERVER_JAR" >&2; exit 1; }
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/medieval-economy-check.XXXXXX")"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/economy-check.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 EULA_FILE="${ARBOR_EULA_FILE:-/root/scratch/arbor-server/eula.txt}"
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$WORK/eula.txt"; fi
