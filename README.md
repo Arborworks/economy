@@ -47,6 +47,36 @@ A new player gets `starter-coins` coins as items (the purse itself starts empty)
 
 ![/econ createcurrency 5 as an operator: "5 currency created." and the coin stack in the hotbar grown by 5](docs/media/econ-createcurrency.png)
 
+### The `/bank` screen
+
+`/bank` opens the coinpurse screen. A new player's purse is empty, and the screen says how to fill it:
+
+![The Coinpurse screen with Balance: 0 coins, the hint "Hold coins in your main hand to deposit them.", the buttons Deposit held, Withdraw 1, Withdraw 10 and Withdraw 64, the Pay a player fields and Close](docs/media/bank-screen.png)
+
+**Deposit held** moves the coins in the main hand into the purse, and the result shows on the screen:
+
+![The Coinpurse screen after Deposit held: Balance: 50 coins and "Deposited 50 coins. You now have 50 coins in your coinpurse."](docs/media/bank-deposit.png)
+
+**Withdraw 10** takes coins out as items:
+
+![The Coinpurse screen after Withdraw 10: Balance: 40 coins and "Withdrew 10 coins. 40 coins left in your coinpurse."](docs/media/bank-withdraw.png)
+
+To pay another player, type their name and an amount:
+
+![The Pay a player fields filled in with the name AliceBot and the amount 5](docs/media/bank-pay-form.png)
+
+and press **Pay**; the screen reports the payment and the new balance:
+
+![The Coinpurse screen after paying: Balance: 35 coins and "You paid 5 coins to AliceBot. You have 35 coins left."](docs/media/bank-pay-sent.png)
+
+Closing the screen leaves the balance sidebar visible on the right (only the player sees it, and it updates after each change):
+
+![The game view with the sidebar "Coinpurse 35 coins" on the right and the coins and bread in the hotbar](docs/media/balance-sidebar.png)
+
+`/pay <player> <amount>` does the same from the chat:
+
+![/pay AliceBot 3 answered with "You paid 3 coins to AliceBot. You have 32 coins left." and the sidebar showing 32 coins](docs/media/pay-chat.png)
+
 ## Config
 
 `config/economy.properties`, written with defaults on first load and read at startup
