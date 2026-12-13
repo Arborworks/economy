@@ -22,8 +22,12 @@ The coin is a real item with a name and lore. Hovering it in the inventory shows
 | `/balance` | Show the coins in your coinpurse. |
 | `/deposit [amount]` | Move coins you hold in your main hand into the purse. Without an amount, the whole held stack. Only real coins count. |
 | `/withdraw <amount>` | Move coins from the purse into your inventory (what does not fit drops at your feet). At most `max-withdraw` at a time. |
+| `/pay <player> <amount>` | Give coins from your purse to another player (a tab-completed online player). Both of you get a confirmation; the payee also sees it above the hotbar. Refuses self-payment, a non-positive amount and not enough coins, each with the reason. |
+| `/bank` | Opens the coinpurse screen (Arbor 0.7.0 clients): your balance, buttons to deposit what you hold and withdraw 1, 10 or 64, and a name and amount to pay. The result shows on the screen. Without Arbor on the client it prints the balance and clickable `[Deposit held coins] [Withdraw 10] [Pay...]` in chat instead. |
 | `/econ [help]` | List the commands. |
 | `/econ createcurrency [n]` | Operators (level 2): conjure `n` coins (default 1). |
+
+Your balance is always visible: a sidebar line ("Coinpurse: 1,234 coins", only you see it) that updates after every change; set `balance-sidebar=false` if another mod needs the sidebar. Amounts print as `1 coin`, `1,234 coins` everywhere. `/withdraw` and `/pay` without arguments print their usage.
 
 A new player gets `starter-coins` coins as items (the purse itself starts empty), some bread and a writable book.
 
@@ -55,11 +59,14 @@ A new player gets `starter-coins` coins as items (the purse itself starts empty)
 | `coin-model` | `minecraft:gold_nugget` (`item_model`; point at a resource-pack model if you have one) |
 | `coin-lore-1..3` | three lore lines |
 | `max-withdraw` | `2304` |
+| `balance-sidebar` | `true` (show each player's balance in their own sidebar) |
 | `starter-coins` | `50` |
 | `starter-bread` | `10` |
 | `starter-book` | `true` |
 
 ## Data and safety
+
+`/pay` debits the payer first, then credits the payee, and undoes the debit if the credit fails; a payee whose record is unreadable or missing is refused and left alone. The data format is unchanged (`coins=<n>`).
 
 Each purse is `arbor-data/economy/players/<uuid>.properties` (`coins=<n>`), written by
 Arbor's `DataStore` as temp file plus atomic rename. A record that cannot be parsed, or is
@@ -83,7 +90,7 @@ JAVA_HOME=<jdk 25> ARBOR_REPO=<arbor checkout> ./check.sh
 
 Builds the jar against Arbor, then starts a real 26.3 server in a scratch directory (port from
 `ARBOR_PORT`, default 25620; `ARBOR_TEST_REQUIRES=<version>` lets a pre-0.4.0 checkout load the mod for the run; `/deposit` also refuses a plain gold nugget) and drives the commands with the scripted bot: first join, deposit,
-withdraw, refusals, restart persistence, op-only command, then a run with the mod removed.
+withdraw, pay between two bots, the bank chat fallback, the sidebar line, refusals, restart persistence, op-only command, then a run with the mod removed.
 
 ## Not ported (yet)
 

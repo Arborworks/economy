@@ -11,6 +11,8 @@
 # 2. Same world again (data survived the restart): no second starter kit; the console's /balance as the bot
 #    returns the saved balance. The bot (not an operator) runs /econ createcurrency and is refused. /deposit takes the whole held coin stack; a held PLAIN gold nugget (the stand-in
 #    without the arbor_id) is refused; /econ createcurrency 7 works as the console's level.
+#    A second bot (EconPal) joins: /pay (refusals: too much, self, no arguments; success moves coins in both
+#    purse files), /bank on a client without Arbor (chat fallback), the balance sidebar line.
 # 3. The mod removed (the plain game, no agent) on the same world: the coins are still in the bot's
 #    inventory as named gold nuggets carrying arbor_id; the world loads without a warning.
 # Loopback only (127.0.0.1), offline mode; the server is stopped by its own PID every time.
@@ -66,11 +68,20 @@ wait_for 'EconBot withdrew 5 (purse 20 -> 15)' 20
 as_bot balance
 wait_for 'You have 15 coins in your coinpurse' 20
 as_bot withdraw 1000
-wait_for "You don't have that many coins in your coinpurse (15)" 20
+wait_for "You don't have that many coins in your coinpurse (15 coins)" 20
 as_bot withdraw 0
-wait_for 'Number must be positive' 20
+wait_for 'The amount must be a positive number' 20
 as_bot withdraw 99999
-wait_for 'You can withdraw at most 2304 coins at a time' 20
+wait_for 'You can withdraw at most 2,304 coins at a time' 20
+as_bot withdraw
+wait_for 'Usage: /withdraw <amount>' 20
+as_bot pay
+wait_for 'Usage: /pay <player> <amount>' 20
+as_bot pay EconBot 1
+wait_for 'You cannot pay yourself' 20
+as_bot bank
+wait_for 'EconBot has no bank screen (NO_ARBOR), chat fallback' 20
+wait_for 'sidebar for EconBot: 15 coins' 20
 wait_for 'EconBot left the game' 60
 wait "$BOT_PID" || true
 cat bot.log
@@ -99,16 +110,27 @@ as_bot deposit
 wait_for 'Hold the coins you want to deposit' 20
 as_bot withdraw 2
 wait_for 'EconBot withdrew 2 (purse 50 -> 48)' 20
+"${BOT[@]/EconBot/EconPal}" 40 > bot_pal.log 2>&1 &
+PAL_PID=$!
+wait_for 'new player EconPal: purse created' 40
+as_bot pay EconPal 100
+wait_for "You don't have enough coins to pay 100 coins (you have 48 coins)" 20
+as_bot pay EconPal 5
+wait_for 'EconBot paid 5 to EconPal (purse 48 -> 43, theirs 0 -> 5)' 20
+wait_for 'sidebar for EconPal: 5 coins' 20
 as_bot econ createcurrency 7
 wait_for 'EconBot created 7 coins with /econ createcurrency' 20
 as_bot econ nonsense
-wait_for "Unknown /econ subcommand: 'nonsense'" 20
+wait_for "Unknown /econ subcommand: 'nonsense'. Try /econ help." 20
 sleep 2
 wait_for 'EconBot left the game' 60
 wait "$BOT_PID" || true
 cat bot2.log
 expect 'got reply: .*You need to be an operator' bot2.log "a non-operator refused /econ createcurrency"
-grep -q '^coins=48$' "$(ls arbor-data/economy/players/*.properties | head -1)" || { echo "purse file is not coins=48" >&2; exit 1; }
+wait "$PAL_PID" || true
+cat bot_pal.log
+grep -lx 'coins=43' arbor-data/economy/players/*.properties >/dev/null || { echo "payer purse file is not coins=43" >&2; exit 1; }
+grep -lx 'coins=5' arbor-data/economy/players/*.properties >/dev/null || { echo "payee purse file is not coins=5" >&2; exit 1; }
 stop_server
 grep -E 'arbor|economy' console2.log | grep -v hooked
 
