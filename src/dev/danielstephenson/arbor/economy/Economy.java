@@ -10,9 +10,17 @@ import dev.danielstephenson.arbor.api.ModConfig;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.Player;
+import dev.danielstephenson.arbor.api.ScreenEvents;
+import dev.danielstephenson.arbor.api.ScreenSession;
+import dev.danielstephenson.arbor.api.Text;
+import dev.danielstephenson.arbor.api.Ui;
+import dev.danielstephenson.arbor.api.UiScreen;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * A port of the Spigot plugin Medieval Economy (Dans-Plugins): a coin purse (a number kept in arbor
@@ -20,15 +28,18 @@ import java.util.Optional;
  * {@code arbor_id} data, so without this mod it is an ordinary named nugget and the world still loads).
  *
  * <p>{@code /balance}, {@code /deposit [amount]} (coins you hold in your main hand into the purse),
- * {@code /withdraw <amount>} (purse into coin items), {@code /econ help|createcurrency}. New players get a
- * starter kit and an empty purse once.
+ * {@code /withdraw <amount>} (purse into coin items), {@code /pay <player> <amount>}, {@code /bank} (one
+ * screen for all of it, with a chat fallback), {@code /econ help|createcurrency}. New players get a starter
+ * kit and an empty purse once. The balance shows in a sidebar line (config {@code balance-sidebar}).
  */
 public final class Economy implements ArborMod {
     static final String COIN_ID = "economy:coin";
 
     private ModLogger log;
+    private ModContext ctx;
     private ItemHandle coin;
     private int maxWithdraw;
+    private boolean sidebar;
 
     @Override
     public String id() {
@@ -37,6 +48,7 @@ public final class Economy implements ArborMod {
 
     @Override
     public void onLoad(ModContext context) {
+        ctx = context;
         log = context.logger();
         ModConfig cfg = context.config();
         String standIn = cfg.get("coin-stand-in", "minecraft:gold_nugget");
@@ -46,9 +58,10 @@ public final class Economy implements ArborMod {
                 .model(cfg.get("coin-model", "minecraft:gold_nugget"))
                 .lore(cfg.get("coin-lore-1", "The currency of the Continent."),
                         cfg.get("coin-lore-2", "Best kept in a coinpurse."),
-                        cfg.get("coin-lore-3", "useful commands: /balance /deposit /withdraw"));
+                        cfg.get("coin-lore-3", "useful commands: /balance /deposit /withdraw /pay /bank"));
         coin = context.content().item(COIN_ID, spec);
         maxWithdraw = Math.max(1, cfg.getInt("max-withdraw", 2304));
+        sidebar = cfg.getBoolean("balance-sidebar", true);
         int starterCoins = Math.max(0, cfg.getInt("starter-coins", 50));
         int starterBread = Math.max(0, cfg.getInt("starter-bread", 10));
         boolean starterBook = cfg.getBoolean("starter-book", true);
@@ -56,6 +69,7 @@ public final class Economy implements ArborMod {
         context.events().onPlayerJoin(p -> {
             Purse purse = new Purse(context.playerData(p.uuid()));
             if (purse.exists()) {
+                refreshSidebar(p);
                 return;
             }
             purse.create();   // first, so a crash after this never gives the kit twice
@@ -69,24 +83,49 @@ public final class Economy implements ArborMod {
             if (starterBook) {
                 p.give("minecraft:writable_book", 1);
             }
-            p.sendMessage("You lay a hand at your side to reassure yourself your coinpurse is still there. (commands: /balance, /deposit, /withdraw)");
+            p.sendMessage("You lay a hand at your side to reassure yourself your coinpurse is still there. (commands: /balance, /deposit, /withdraw, /pay, /bank)");
+            refreshSidebar(p);
             log.info("new player " + p.name() + ": purse created, starter kit given (" + starterCoins + " coins)");
         });
 
-        context.commands().register("balance", s -> withPlayer(s, p -> balance(context, s, p)));
+        context.commands().register("balance", s -> withPlayer(s, p -> balance(s, p)));
         context.commands().command("deposit").optionalArgument("amount", ArgType.INTEGER)
-                .executes(s -> withPlayer(s, p -> deposit(context, s, p)));
-        context.commands().command("withdraw").argument("amount", ArgType.INTEGER)
-                .executes(s -> withPlayer(s, p -> withdraw(context, s, p)));
+                .executes(s -> withPlayer(s, p -> deposit(p, optionalAmount(s), out(s))));
+        context.commands().command("withdraw").optionalArgument("amount", ArgType.INTEGER)
+                .executes(s -> withPlayer(s, p -> {
+                    if (!s.args().has("amount")) {
+                        say(s, "Usage: /withdraw <amount> - turn coins from your coinpurse into coin items.");
+                        return;
+                    }
+                    withdraw(p, s.args().integer("amount"), out(s));
+                }));
+        context.commands().command("pay").optionalArgument("player", ArgType.PLAYER)
+                .optionalArgument("amount", ArgType.INTEGER)
+                .executes(s -> withPlayer(s, p -> {
+                    if (!s.args().has("player") || !s.args().has("amount")) {
+                        say(s, "Usage: /pay <player> <amount> - give coins from your coinpurse to another player.");
+                        return;
+                    }
+                    Player to = s.args().player("player");
+                    pay(p, to.uuid(), to.name(), s.args().integer("amount"), out(s));
+                }));
+        context.commands().register("bank", s -> withPlayer(s, this::openBank));
         context.commands().command("econ").optionalArgument("subcommand", ArgType.WORD)
                 .optionalArgument("amount", ArgType.INTEGER).executes(s -> econ(s));
         log.info("loaded: /balance, /deposit, /withdraw, /econ (game " + context.gameVersion() + ")");
+        log.info("loaded: /pay, /bank");
     }
+
+    // ---- replies ----
 
     /** Replies and writes the same line to the server log (the real-server check reads the log). */
     private void say(CommandSender sender, String message) {
         sender.reply(message);
         log.info("reply to " + sender.name() + ": " + message);
+    }
+
+    private Consumer<String> out(CommandSender sender) {
+        return m -> say(sender, m);
     }
 
     private interface PlayerAction {
@@ -102,43 +141,73 @@ public final class Economy implements ArborMod {
         action.run(who.get());
     }
 
-    private void balance(ModContext context, CommandSender sender, Player p) {
+    private Integer optionalAmount(CommandSender s) {
+        return s.args().has("amount") ? s.args().integer("amount") : null;
+    }
+
+    // ---- balance in view ----
+
+    /** The player's balance line in a sidebar only they see; "?" if the record is unreadable. */
+    private void refreshSidebar(Player p) {
+        if (!sidebar) {
+            return;
+        }
+        String line;
         try {
-            long coins = new Purse(context.playerData(p.uuid())).balance();
-            say(sender, "You have " + coins + " coins in your coinpurse.");
+            line = Money.format(new Purse(ctx.playerData(p.uuid())).balance());
         } catch (IllegalStateException e) {
-            unreadable(sender, p, e);
+            line = "?";
+        }
+        try {
+            p.sidebar().title("Coinpurse").lines(line);
+        } catch (RuntimeException e) {
+            log.info("sidebar for " + p.name() + " not shown: " + e.getMessage());
+            return;
+        }
+        log.info("sidebar for " + p.name() + ": " + line);
+    }
+
+    private void balance(CommandSender sender, Player p) {
+        try {
+            long coins = new Purse(ctx.playerData(p.uuid())).balance();
+            say(sender, "You have " + Money.format(coins) + " in your coinpurse.");
+            p.sendMessage(Text.literal("[Open the bank]").color("gold").runCommand("/bank")
+                    .hover("Deposit, withdraw and pay with buttons"));
+        } catch (IllegalStateException e) {
+            unreadable(out(sender), p, e);
         }
     }
 
-    private void deposit(ModContext context, CommandSender sender, Player p) {
-        Purse purse = new Purse(context.playerData(p.uuid()));
+    // ---- the money operations (shared by the commands and the bank screen) ----
+
+    private void deposit(Player p, Integer requested, Consumer<String> reply) {
+        Purse purse = new Purse(ctx.playerData(p.uuid()));
         ItemView held = p.heldItem();
         if (held.isEmpty() || held.arborId().filter(COIN_ID::equals).isEmpty()) {
-            say(sender, "Hold the coins you want to deposit in your main hand. (Only real coins count.)");
+            reply.accept("Hold the coins you want to deposit in your main hand. (Only real coins count.)");
             return;
         }
-        int amount = sender.args().has("amount") ? sender.args().integer("amount") : held.count();
+        int amount = requested != null ? requested : held.count();
         if (amount < 1) {
-            say(sender, "Number must be positive!");
+            reply.accept("The amount must be a positive number.");
             return;
         }
         if (amount > held.count()) {
-            say(sender, "You are holding only " + held.count() + " coins in your main hand.");
+            reply.accept("You are holding only " + Money.format(held.count()) + " in your main hand.");
             return;
         }
         long before;
         try {
             before = purse.balance();
         } catch (IllegalStateException e) {
-            unreadable(sender, p, e);
+            unreadable(reply, p, e);
             return;
         }
         long after;
         try {
             after = Math.addExact(before, amount);
         } catch (ArithmeticException e) {
-            say(sender, "Your coinpurse cannot hold that many coins.");
+            reply.accept("Your coinpurse cannot hold that many coins.");
             return;
         }
         purse.set(after);                       // credit first: a crash never loses held coins...
@@ -148,47 +217,224 @@ public final class Economy implements ArborMod {
             if (taken > 0) {
                 coin.give(p, taken);            // hand back what was taken
             }
-            say(sender, "Could not take the coins from your hand; nothing was changed.");
+            reply.accept("Could not take the coins from your hand; nothing was changed.");
             log.info("deposit of " + amount + " by " + p.name() + " refused: could not take coins from the held stack");
             return;
         }
-        say(sender, "Deposited " + amount + " coins. You now have " + after + " in your coinpurse.");
+        reply.accept("Deposited " + Money.format(amount) + ". You now have " + Money.format(after) + " in your coinpurse.");
         log.info(p.name() + " deposited " + amount + " (purse " + before + " -> " + after + ")");
+        refreshSidebar(p);
     }
 
-    private void withdraw(ModContext context, CommandSender sender, Player p) {
-        int amount = sender.args().integer("amount");
+    private void withdraw(Player p, int amount, Consumer<String> reply) {
         if (amount < 1) {
-            say(sender, "Number must be positive!");
+            reply.accept("The amount must be a positive number.");
             return;
         }
         if (amount > maxWithdraw) {
-            say(sender, "You can withdraw at most " + maxWithdraw + " coins at a time.");
+            reply.accept("You can withdraw at most " + Money.format(maxWithdraw) + " at a time.");
             return;
         }
-        Purse purse = new Purse(context.playerData(p.uuid()));
+        Purse purse = new Purse(ctx.playerData(p.uuid()));
         long before;
         try {
             before = purse.balance();
         } catch (IllegalStateException e) {
-            unreadable(sender, p, e);
+            unreadable(reply, p, e);
             return;
         }
         if (before < amount) {
-            say(sender, "You don't have that many coins in your coinpurse (" + before + ").");
+            reply.accept("You don't have that many coins in your coinpurse (" + Money.format(before) + ").");
             return;
         }
         purse.set(before - amount);             // debit first: coins are never made twice
         if (!coin.give(p, amount)) {
             purse.set(before);
-            say(sender, "Could not make the coins; nothing was changed.");
+            reply.accept("Could not make the coins; nothing was changed.");
             log.info("withdraw of " + amount + " by " + p.name() + " refused: the coin item could not be given");
             return;
         }
-        say(sender, "Withdrew " + amount + " coins. " + (before - amount) + " left in your coinpurse."
+        reply.accept("Withdrew " + Money.format(amount) + ". " + Money.format(before - amount) + " left in your coinpurse."
                 + " (What does not fit in your inventory drops at your feet.)");
         log.info(p.name() + " withdrew " + amount + " (purse " + before + " -> " + (before - amount) + ")");
+        refreshSidebar(p);
     }
+
+    /** Resolves a typed name to a player who has joined this server: online first, then the user cache. */
+    private Optional<UUID> resolve(String name) {
+        Optional<Player> online = ctx.server().player(name);
+        return online.isPresent() ? Optional.of(online.get().uuid()) : ctx.server().playerId(name);
+    }
+
+    private void pay(Player from, UUID toId, String toName, int amount, Consumer<String> reply) {
+        if (amount < 1) {
+            reply.accept("The amount must be a positive number.");
+            return;
+        }
+        if (toId.equals(from.uuid())) {
+            reply.accept("You cannot pay yourself.");
+            return;
+        }
+        Purse payer = new Purse(ctx.playerData(from.uuid()));
+        Purse payee = new Purse(ctx.playerData(toId));
+        if (!payee.exists()) {
+            reply.accept(toName + " has no coinpurse yet (they have not joined since this server got the economy mod).");
+            return;
+        }
+        long payerBefore;
+        long payeeBefore;
+        try {
+            payerBefore = payer.balance();
+        } catch (IllegalStateException e) {
+            unreadable(reply, from, e);
+            return;
+        }
+        try {
+            payeeBefore = payee.balance();
+        } catch (IllegalStateException e) {
+            reply.accept(toName + "'s coinpurse record could not be read, so nothing was changed. Ask an admin.");
+            log.info("purse of " + toName + " is unreadable, left as it is: " + e.getMessage());
+            return;
+        }
+        if (payerBefore < amount) {
+            reply.accept("You don't have enough coins to pay " + Money.format(amount) + " (you have "
+                    + Money.format(payerBefore) + ").");
+            return;
+        }
+        long payeeAfter;
+        try {
+            payeeAfter = Math.addExact(payeeBefore, amount);
+        } catch (ArithmeticException e) {
+            reply.accept(toName + "'s coinpurse cannot hold that many coins.");
+            return;
+        }
+        payer.set(payerBefore - amount);        // debit first: coins are never made twice
+        try {
+            payee.set(payeeAfter);
+        } catch (RuntimeException e) {
+            payer.set(payerBefore);             // the credit failed: undo the debit
+            reply.accept("Could not pay " + toName + "; nothing was changed.");
+            log.info("payment from " + from.name() + " to " + toName + " failed and was undone: " + e.getMessage());
+            return;
+        }
+        reply.accept("You paid " + Money.format(amount) + " to " + toName + ". You have "
+                + Money.format(payerBefore - amount) + " left.");
+        log.info(from.name() + " paid " + amount + " to " + toName + " (purse " + payerBefore + " -> "
+                + (payerBefore - amount) + ", theirs " + payeeBefore + " -> " + payeeAfter + ")");
+        refreshSidebar(from);
+        ctx.server().player(toId).ifPresent(target -> {
+            target.sendMessage(from.name() + " paid you " + Money.format(amount) + ". You now have "
+                    + Money.format(payeeAfter) + " in your coinpurse.");
+            target.sendActionBar("+" + Money.format(amount) + " from " + from.name());
+            refreshSidebar(target);
+        });
+    }
+
+    private void unreadable(Consumer<String> reply, Player p, IllegalStateException e) {
+        reply.accept("Your coinpurse record could not be read, so nothing was changed. Ask an admin.");
+        log.info("purse of " + p.name() + " is unreadable, left as it is: " + e.getMessage());
+    }
+
+    // ---- /bank ----
+
+    private UiScreen bankScreen(Player p, String status, String who, String amount) {
+        String balance;
+        try {
+            balance = Money.format(new Purse(ctx.playerData(p.uuid())).balance());
+        } catch (IllegalStateException e) {
+            balance = "unreadable (ask an admin)";
+        }
+        return UiScreen.builder("Coinpurse")
+                .root(Ui.column(
+                        Ui.label("Balance: " + balance),
+                        Ui.label(status.isEmpty() ? "Hold coins in your main hand to deposit them." : status),
+                        Ui.row(Ui.button("deposit", "Deposit held"),
+                                Ui.button("w1", "Withdraw 1"),
+                                Ui.button("w10", "Withdraw 10"),
+                                Ui.button("w64", "Withdraw 64")),
+                        Ui.label("Pay a player:"),
+                        Ui.row(Ui.textField("who", "Player name", who).width(110),
+                                Ui.textField("amount", "Coins", amount).width(60),
+                                Ui.button("pay", "Pay")),
+                        Ui.button("close", "Close")))
+                .build();
+    }
+
+    /** Opens the bank screen; a player without Arbor gets the same information in chat. */
+    private void openBank(Player p) {
+        ScreenEvents events = new ScreenEvents() {
+            @Override
+            public void onSubmit(ScreenSession screen, String buttonId, Map<String, String> fields) {
+                String who = fields.getOrDefault("who", "").trim();
+                String amount = fields.getOrDefault("amount", "").trim();
+                String[] status = {""};
+                Consumer<String> reply = m -> {
+                    status[0] = m;
+                    log.info("screen reply to " + p.name() + ": " + m);
+                };
+                switch (buttonId) {
+                    case "deposit" -> deposit(p, null, reply);
+                    case "w1" -> withdraw(p, 1, reply);
+                    case "w10" -> withdraw(p, 10, reply);
+                    case "w64" -> withdraw(p, 64, reply);
+                    case "pay" -> payFromScreen(p, who, amount, reply);
+                    case "close" -> {
+                        screen.close();
+                        return;
+                    }
+                    default -> {
+                        return;
+                    }
+                }
+                boolean paid = buttonId.equals("pay") && status[0].startsWith("You paid");
+                screen.replace(bankScreen(p, status[0], paid ? "" : who, paid ? "" : amount));
+            }
+        };
+        ScreenSession session = p.openScreen(bankScreen(p, "", "", ""), events);
+        if (session.isOpen()) {
+            log.info(p.name() + " opened the bank screen");
+        } else {
+            log.info(p.name() + " has no bank screen (" + session.status() + "), chat fallback");
+            bankChat(p);
+        }
+    }
+
+    private void payFromScreen(Player p, String who, String amountText, Consumer<String> reply) {
+        if (who.isEmpty()) {
+            reply.accept("Type the name of the player to pay.");
+            return;
+        }
+        int amount;
+        try {
+            amount = Integer.parseInt(amountText);
+        } catch (NumberFormatException e) {
+            reply.accept("'" + amountText + "' is not a whole number of coins.");
+            return;
+        }
+        Optional<UUID> id = resolve(who);
+        if (id.isEmpty()) {
+            reply.accept("No player named '" + who + "' has joined this server.");
+            return;
+        }
+        pay(p, id.get(), ctx.server().player(id.get()).map(Player::name).orElse(who), amount, reply);
+    }
+
+    /** What the bank offers, as clickable chat, for clients without the server screens. */
+    private void bankChat(Player p) {
+        String balance;
+        try {
+            balance = Money.format(new Purse(ctx.playerData(p.uuid())).balance());
+        } catch (IllegalStateException e) {
+            balance = "an unreadable amount (ask an admin)";
+        }
+        p.sendMessage("Your coinpurse holds " + balance + ".");
+        p.sendMessage(Text.literal("[Deposit held coins] ").color("green").runCommand("/deposit")
+                .append(Text.literal("[Withdraw 10] ").color("gold").runCommand("/withdraw 10"))
+                .append(Text.literal("[Pay...]").color("aqua").suggestCommand("/pay "))
+                .hover("Click to run or fill in the command"));
+    }
+
+    // ---- /econ ----
 
     private void econ(CommandSender sender) {
         String sub = sender.args().has("subcommand") ? sender.args().string("subcommand") : "help";
@@ -203,11 +449,11 @@ public final class Economy implements ArborMod {
             }
             int amount = sender.args().has("amount") ? sender.args().integer("amount") : 1;
             if (amount < 1) {
-                say(sender, "Number must be positive!");
+                say(sender, "The amount must be a positive number.");
                 return;
             }
             if (amount > maxWithdraw) {
-                say(sender, "You can create at most " + maxWithdraw + " coins at a time.");
+                say(sender, "You can create at most " + Money.format(maxWithdraw) + " at a time.");
                 return;
             }
             withPlayer(sender, p -> {
@@ -219,7 +465,7 @@ public final class Economy implements ArborMod {
                 }
             });
         } else {
-            say(sender, "Unknown /econ subcommand: '" + sub + "'.");
+            say(sender, "Unknown /econ subcommand: '" + sub + "'. Try /econ help.");
             for (String line : helpLines(sender.hasPermission(2))) {
                 say(sender, line);
             }
@@ -230,16 +476,13 @@ public final class Economy implements ArborMod {
         List<String> lines = new ArrayList<>();
         lines.add("/econ help - Show a helpful list of commands.");
         lines.add("/balance - Display how many coins are in your coinpurse.");
+        lines.add("/bank - Open the coinpurse screen: deposit, withdraw and pay with buttons.");
         lines.add("/deposit [amount] - Move coins you hold in your main hand into your coinpurse.");
         lines.add("/withdraw <amount> - Move coins from your coinpurse into your inventory.");
+        lines.add("/pay <player> <amount> - Give coins from your coinpurse to another player.");
         if (admin) {
             lines.add("/econ createcurrency [amount] - Create coin items (operators).");
         }
         return lines;
-    }
-
-    private void unreadable(CommandSender sender, Player p, IllegalStateException e) {
-        say(sender, "Your coinpurse record could not be read, so nothing was changed. Ask an admin.");
-        log.info("purse of " + p.name() + " is unreadable, left as it is: " + e.getMessage());
     }
 }

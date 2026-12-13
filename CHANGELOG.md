@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- New `/pay <player> <amount>` with confirmations for payer and payee (chat, plus the action bar for the payee) and clear refusals.
+- New `/bank` screen (Arbor 0.7.0 server screens): balance, deposit, withdraw 1/10/64 and pay by name; a clickable chat fallback for clients without Arbor.
+- The balance shows in a per-player sidebar line (`balance-sidebar`, default on), updated after every change.
+- Amounts are formatted consistently (`1 coin`, `1,234 coins`); `/withdraw` and `/pay` print usage without arguments; clearer error texts; `/econ help` lists the new commands.
+- Requires Arbor 0.7.0. The purse data format is unchanged.
+
 ## 0.2.0 (2026-12-11)
 
 - Renamed from `medieval-economy` to `economy` (mod id, jar, package, `economy:coin`, `config/economy.properties`, `arbor-data/economy/`); no data migration because it had no users.
