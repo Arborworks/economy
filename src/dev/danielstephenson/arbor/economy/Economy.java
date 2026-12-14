@@ -244,7 +244,8 @@ public final class Economy implements ArborMod {
             return;
         }
         if (before < amount) {
-            reply.accept("You don't have that many coins in your coinpurse (" + Money.format(before) + ").");
+            reply.accept("You cannot withdraw " + Money.format(amount) + ": your coinpurse holds only " + Money.format(before)
+                    + ". Coins you carry can be added with /deposit.");
             return;
         }
         purse.set(before - amount);             // debit first: coins are never made twice
@@ -297,8 +298,8 @@ public final class Economy implements ArborMod {
             return;
         }
         if (payerBefore < amount) {
-            reply.accept("You don't have enough coins to pay " + Money.format(amount) + " (you have "
-                    + Money.format(payerBefore) + ").");
+            reply.accept("You cannot pay " + Money.format(amount) + ": your coinpurse holds only "
+                    + Money.format(payerBefore) + ". Coins you carry can be added with /deposit.");
             return;
         }
         long payeeAfter;
@@ -390,7 +391,14 @@ public final class Economy implements ArborMod {
                 screen.replace(bankScreen(p, status[0], paid ? "" : who, paid ? "" : amount));
             }
         };
-        ScreenSession session = p.openScreen(bankScreen(p, "", "", ""), events);
+        ScreenSession session;
+        try {
+            session = p.openScreen(bankScreen(p, "", "", ""), events);
+        } catch (UnsupportedOperationException | IllegalArgumentException e) {
+            log.info(p.name() + " has no bank screen (" + e.getMessage() + "), chat fallback");
+            bankChat(p);
+            return;
+        }
         if (session.isOpen()) {
             log.info(p.name() + " opened the bank screen");
         } else {
@@ -404,11 +412,15 @@ public final class Economy implements ArborMod {
             reply.accept("Type the name of the player to pay.");
             return;
         }
+        if (amountText.isEmpty()) {
+            reply.accept("Type how many coins to pay in the Coins box.");
+            return;
+        }
         int amount;
         try {
             amount = Integer.parseInt(amountText);
         } catch (NumberFormatException e) {
-            reply.accept("'" + amountText + "' is not a whole number of coins.");
+            reply.accept("'" + amountText + "' is not a whole number of coins. Use digits only, like 25.");
             return;
         }
         Optional<UUID> id = resolve(who);
