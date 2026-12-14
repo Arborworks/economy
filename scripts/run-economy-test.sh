@@ -68,7 +68,7 @@ wait_for 'EconBot withdrew 5 (purse 20 -> 15)' 20
 as_bot balance
 wait_for 'You have 15 coins in your coinpurse' 20
 as_bot withdraw 1000
-wait_for "You cannot withdraw 1000 coins: your coinpurse holds only 15 coins" 20
+wait_for "You cannot withdraw 1,000 coins: your coinpurse holds only 15 coins" 20
 as_bot withdraw 0
 wait_for 'The amount must be a positive number' 20
 as_bot withdraw 99999
