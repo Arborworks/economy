@@ -79,7 +79,7 @@ Closing the screen leaves the balance sidebar visible on the right (only the pla
 
 ## The Coin Vault (a virtual block)
 
-A gold-block-looking **Coin Vault** (craft it: gold ingots around a chest, or `/econ vault` as an operator). Place it anywhere; **right-click with coins in your main hand** to deposit them into your coinpurse, **right-click with anything else** to open the bank screen. Sneak-click builds against it. Breaking it drops the Coin Vault item.
+A gold-block-looking **Coin Vault** (craft it: a gold block and a chest, shapeless, or `/econ vault` as an operator). Place it anywhere; **right-click with coins in your main hand** to deposit them into your coinpurse, **right-click with anything else** to open the bank screen. Sneak-click builds against it. Breaking it drops the Coin Vault item.
 
 It is an Arbor *virtual block*: the world holds an ordinary gold block, and Arbor keeps the identity record in `arbor-data/economy/blocks/` beside the world. If the block is changed by a piston, explosion or `/setblock`, the record is dropped and the vault is simply gone; if this mod is removed, the vaults are plain gold blocks and the world loads without a warning about them. A plain gold block is never a vault. Needs Arbor 0.8.0 or later.
 

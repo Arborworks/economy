@@ -131,8 +131,8 @@ public final class Economy implements ArborMod {
     private void defineVault(ModContext context, ModConfig cfg) {
         vaultItem = context.content().item(VAULT_ID, ItemSpec.stand("minecraft:gold_block").name("Coin Vault")
                 .lore("Right-click with coins in your hand to deposit them.", "Right-click with an empty hand to open the bank."));
-        context.content().recipe(VAULT_ID, RecipeSpec.shaped(VAULT_ID, 1, "GGG", "GCG", "GGG")
-                .key('G', "minecraft:gold_ingot").key('C', "minecraft:chest"));
+        // costs at least the stand-in (a gold block is 9 ingots): breaking a vault never yields more gold than it cost
+        context.content().recipe(VAULT_ID, RecipeSpec.shapeless(VAULT_ID, 1, "minecraft:gold_block", "minecraft:chest"));
         context.content().virtualBlock(VAULT_ID, VirtualBlockSpec.stand("minecraft:gold_block").name("Coin Vault").item(VAULT_ID)
                         .dropInCreative(cfg.getBoolean("vault-drop-in-creative", false)))
                 .onUse(this::useVault);
