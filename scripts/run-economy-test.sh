@@ -68,7 +68,7 @@ wait_for 'EconBot withdrew 5 (purse 20 -> 15)' 20
 as_bot balance
 wait_for 'You have 15 coins in your coinpurse' 20
 as_bot withdraw 1000
-wait_for "You don't have that many coins in your coinpurse (15 coins)" 20
+wait_for "You cannot withdraw 1000 coins: your coinpurse holds only 15 coins" 20
 as_bot withdraw 0
 wait_for 'The amount must be a positive number' 20
 as_bot withdraw 99999
@@ -114,7 +114,7 @@ wait_for 'EconBot withdrew 2 (purse 50 -> 48)' 20
 PAL_PID=$!
 wait_for 'new player EconPal: purse created' 40
 as_bot pay EconPal 100
-wait_for "You don't have enough coins to pay 100 coins (you have 48 coins)" 20
+wait_for "You cannot pay 100 coins: your coinpurse holds only 48 coins" 20
 as_bot pay EconPal 5
 wait_for 'EconBot paid 5 to EconPal (purse 48 -> 43, theirs 0 -> 5)' 20
 wait_for 'sidebar for EconPal: 5 coins' 20
