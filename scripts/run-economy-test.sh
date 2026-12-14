@@ -31,7 +31,7 @@ arbor_port_free "$PORT" || { echo "port $PORT is in use; set ARBOR_PORT" >&2; ex
 arbor_prepare_dir "$DIR" "$PORT" 1
 rm -f "$DIR"/mods/*.jar
 cp "$HERE/build/libs/economy.jar" "$DIR/mods/"
-# Until Arbor 0.4.0 is released, a checkout still reports an older version and would refuse the mod. For such a
+# An Arbor checkout between releases may report an older version than requires-arbor and refuse the mod. For such a
 # run only, ARBOR_TEST_REQUIRES=<that version> rewrites requires-arbor in the COPY under test (never the build).
 if [ -n "${ARBOR_TEST_REQUIRES:-}" ]; then
   python3 -I - "$DIR/mods/economy.jar" "$ARBOR_TEST_REQUIRES" <<'PY'
