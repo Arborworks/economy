@@ -5,8 +5,7 @@
 #   ARBOR_CLIENT_STEPS=$PWD/scripts/client-steps-vault.sh <arbor checkout>/scripts/run-test-client.sh
 # Then crop each shot to the game window: convert in.png -crop 854x480+85+80 +repage -strip out.png
 c() { echo "$*" >&3; }
-wait_client 'joined a world or server' 60
-sleep 14
+sleep 4
 c "op ArborDev"; c "gamemode creative ArborDev"; c "time set noon"; c "weather clear"
 c "tp ArborDev 0.5 -60 0.5 0 39"; sleep 2
 c "clear ArborDev"

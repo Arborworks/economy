@@ -77,6 +77,18 @@ Closing the screen leaves the balance sidebar visible on the right (only the pla
 
 ![/pay AliceBot 3 answered with "You paid 3 coins to AliceBot. You have 32 coins left." and the sidebar showing 32 coins](docs/media/pay-chat.png)
 
+## The Coin Vault (a virtual block)
+
+A gold-block-looking **Coin Vault** (craft it: gold ingots around a chest, or `/econ vault` as an operator). Place it anywhere; **right-click with coins in your main hand** to deposit them into your coinpurse, **right-click with anything else** to open the bank screen. Sneak-click builds against it. Breaking it drops the Coin Vault item.
+
+It is an Arbor *virtual block*: the world holds an ordinary gold block, and Arbor keeps the identity record in `arbor-data/economy/blocks/` beside the world. If the block is changed by a piston, explosion or `/setblock`, the record is dropped and the vault is simply gone; if this mod is removed, the vaults are plain gold blocks and the world loads without a warning about them. A plain gold block is never a vault. Needs Arbor 0.8.0 or later.
+
+![A Coin Vault (a gold block) placed in front of the player](docs/media/vault-placed.png)
+
+![Right-clicking the vault opens the bank screen](docs/media/vault-bank.png)
+
+*Taken with the real 26.3 client, headless (`scripts/client-steps-vault.sh`).* `scripts/run-economy-test.sh` (section 2c) proves placing, depositing, the bank, breaking and the mod removal on a real server.
+
 ## Config
 
 `config/economy.properties`, written with defaults on first load and read at startup
