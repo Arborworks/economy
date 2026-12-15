@@ -10,10 +10,13 @@ import dev.danielstephenson.arbor.api.ModConfig;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.Player;
+import dev.danielstephenson.arbor.api.RecipeSpec;
 import dev.danielstephenson.arbor.api.ScreenEvents;
 import dev.danielstephenson.arbor.api.ScreenSession;
 import dev.danielstephenson.arbor.api.Text;
 import dev.danielstephenson.arbor.api.Ui;
+import dev.danielstephenson.arbor.api.VirtualBlockSpec;
+import dev.danielstephenson.arbor.api.VirtualBlockUse;
 import dev.danielstephenson.arbor.api.UiScreen;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,13 +34,19 @@ import java.util.function.Consumer;
  * {@code /withdraw <amount>} (purse into coin items), {@code /pay <player> <amount>}, {@code /bank} (one
  * screen for all of it, with a chat fallback), {@code /econ help|createcurrency}. New players get a starter
  * kit and an empty purse once. The balance shows in a sidebar line (config {@code balance-sidebar}).
+ *
+ * <p>The <b>coin vault</b> is a virtual block (Arbor 0.8.0): a gold block in the world plus an Arbor identity record.
+ * Right-click it with coins in your main hand to deposit them, with anything else to open the bank screen. Breaking it
+ * drops the vault item. Without the mod it is an ordinary gold block.
  */
 public final class Economy implements ArborMod {
     static final String COIN_ID = "economy:coin";
+    static final String VAULT_ID = "economy:vault";
 
     private ModLogger log;
     private ModContext ctx;
     private ItemHandle coin;
+    private ItemHandle vaultItem;
     private int maxWithdraw;
     private boolean sidebar;
 
@@ -60,6 +69,7 @@ public final class Economy implements ArborMod {
                         cfg.get("coin-lore-2", "Best kept in a coinpurse."),
                         cfg.get("coin-lore-3", "useful commands: /balance /deposit /withdraw /pay /bank"));
         coin = context.content().item(COIN_ID, spec);
+        defineVault(context, cfg);
         maxWithdraw = Math.max(1, cfg.getInt("max-withdraw", 2304));
         sidebar = cfg.getBoolean("balance-sidebar", true);
         int starterCoins = Math.max(0, cfg.getInt("starter-coins", 50));
@@ -114,6 +124,42 @@ public final class Economy implements ArborMod {
                 .optionalArgument("amount", ArgType.INTEGER).executes(s -> econ(s));
         log.info("loaded: /balance, /deposit, /withdraw, /econ (game " + context.gameVersion() + ")");
         log.info("loaded: /pay, /bank");
+    }
+
+    // ---- the coin vault (a virtual block) ----
+
+    private void defineVault(ModContext context, ModConfig cfg) {
+        vaultItem = context.content().item(VAULT_ID, ItemSpec.stand("minecraft:gold_block").name("Coin Vault")
+                .lore("Right-click with coins in your hand to deposit them.", "Right-click with an empty hand to open the bank."));
+        // costs at least the stand-in (a gold block is 9 ingots): breaking a vault never yields more gold than it cost
+        context.content().recipe(VAULT_ID, RecipeSpec.shapeless(VAULT_ID, 1, "minecraft:gold_block", "minecraft:chest"));
+        context.content().virtualBlock(VAULT_ID, VirtualBlockSpec.stand("minecraft:gold_block").name("Coin Vault").item(VAULT_ID)
+                        .dropInCreative(cfg.getBoolean("vault-drop-in-creative", false)))
+                .onUse(this::useVault);
+        log.info("loaded: coin vault (virtual block " + VAULT_ID + ", recipe " + VAULT_ID + ")");
+    }
+
+    /** A click on a vault: coins in the main hand are deposited, anything else opens the bank. Sneak-click builds against it. */
+    private void useVault(VirtualBlockUse ev) {
+        Player p = ev.player();
+        if (p.sneaking()) {
+            return;
+        }
+        ev.cancel();   // no vanilla use, and no placing a block against it
+        if (!ev.hand().equals("MAIN_HAND")) {
+            return;
+        }
+        ItemView held = p.heldItem();
+        if (!held.isEmpty() && held.arborId().filter(COIN_ID::equals).isPresent()) {
+            log.info(p.name() + " used the coin vault with coins in hand");
+            deposit(p, null, m -> {
+                p.sendActionBar(m);
+                log.info("vault reply to " + p.name() + ": " + m);
+            });
+        } else {
+            log.info(p.name() + " used the coin vault");
+            openBank(p);
+        }
     }
 
     // ---- replies ----
@@ -476,6 +522,15 @@ public final class Economy implements ArborMod {
                     say(sender, "Could not make the coins.");
                 }
             });
+        } else if (sub.equalsIgnoreCase("vault")) {
+            if (!sender.hasPermission(2)) {
+                say(sender, "You need to be an operator (level 2) to use /econ vault.");
+                return;
+            }
+            withPlayer(sender, p -> {
+                vaultItem.give(p, 1);
+                say(sender, "Coin Vault given. Place it, then right-click it.");
+            });
         } else {
             say(sender, "Unknown /econ subcommand: '" + sub + "'. Try /econ help.");
             for (String line : helpLines(sender.hasPermission(2))) {
@@ -494,6 +549,7 @@ public final class Economy implements ArborMod {
         lines.add("/pay <player> <amount> - Give coins from your coinpurse to another player.");
         if (admin) {
             lines.add("/econ createcurrency [amount] - Create coin items (operators).");
+            lines.add("/econ vault - Get a Coin Vault block (operators; also craftable).");
         }
         return lines;
     }
