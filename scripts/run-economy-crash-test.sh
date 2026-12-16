@@ -12,7 +12,7 @@
 # C. flush-player-save=true: withdraw 5, kill -9 at once -> restart: the change survived whole (purse 15, coins 35).
 # D. an older player file restored over the world (arbor-data kept): the purse goes back with it.
 # F. the Coin Vault (virtual block, placed and clicked by the bot's event cues): a deposit at the vault, kill -9 before the game saves -> the purse goes back, the coins stay in hand.
-# E. the mod removed (the plain game): the world loads, the receipt is an ordinary tag, no warnings.
+# E. the mod removed (the plain game): the world loads, the receipt is an ordinary tag, no warnings but the missing recipe pack.
 # Run after 18:30 only (real-server slots are busy with release tests before). Loopback, offline mode, our own PIDs only.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -167,7 +167,8 @@ echo "data get entity EconBot Tags" >&3
 wait_for 'EconBot has the following entity data' 20
 expect 'arbor:economy:purse:' e.log "the receipt stays as an ordinary tag"
 expect_count 10
-if grep -E '^\[[0-9:]+\] \[[^]]*/(WARN|ERROR)\]' e.log | grep -iE 'tag|player|economy|arbor|unknown'; then
+# The game logs one "Missing data pack arbor/economy" line for the mod's recipes after a removal (as in run-economy-test.sh).
+if grep -E '^\[[0-9:]+\] \[[^]]*/(WARN|ERROR)\]' e.log | grep -vE ': Missing data pack arbor/economy$' | grep -iE 'tag|player|economy|arbor|unknown'; then
   echo "the plain game warned about the world" >&2; exit 1
 fi
 stop_server
