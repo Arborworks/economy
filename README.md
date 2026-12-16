@@ -107,6 +107,14 @@ It is an Arbor *virtual block*: the world holds an ordinary gold block, and Arbo
 | `starter-bread` | `10` |
 | `starter-book` | `true` |
 
+## For other mods
+
+Economy offers `EconomyApi` (`context.services().lookup(EconomyApi.class)`): `balance(Player)`, `buy(Player, price, giveItems)`,
+`sell(Player, price, takeItems)` and `transfer(Player, UUID, amount)`. The item move is a callback run together with the coin change (a
+trade changes coins and items, and only the economy can make both reach disk together); false or a throw puts the purse back. A mod using
+it lists `depends=economy` and compiles against `economy.jar`. It never creates a purse, never touches an unreadable record, and a
+refused call changes nothing. Server thread only.
+
 ## Data and safety
 
 Each purse is `arbor-data/economy/players/<uuid>.properties` (`coins=<n>`, plus `seq`, `stamp` and `adopt` written by the
