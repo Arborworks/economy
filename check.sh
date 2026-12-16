@@ -25,6 +25,9 @@ step "build economy.jar (against $ARBOR_REPO) and the arbor agent"
 unzip -l build/libs/economy.jar | grep -q 'META-INF/services/dev.danielstephenson.arbor.api.ArborMod' \
   || { echo "economy.jar has no service file" >&2; exit 1; }
 
+step "unit checks (no game)"
+scripts/unit-test.sh
+
 if [ "${ARBOR_SKIP_SERVER:-}" = 1 ]; then
   step "real server skipped (ARBOR_SKIP_SERVER=1)"
   exit 0

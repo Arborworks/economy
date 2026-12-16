@@ -146,7 +146,7 @@ public final class Economy implements ArborMod {
             return;
         }
         ev.cancel();   // no vanilla use, and no placing a block against it
-        if (!ev.hand().equals("MAIN_HAND")) {
+        if (ev.handType() != dev.danielstephenson.arbor.api.Hand.MAIN_HAND) {
             return;
         }
         ItemView held = p.heldItem();
