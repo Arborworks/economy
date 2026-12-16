@@ -49,6 +49,7 @@ public final class Economy implements ArborMod {
     private ItemHandle vaultItem;
     private int maxWithdraw;
     private boolean sidebar;
+    private boolean flushPlayerSave;
 
     @Override
     public String id() {
@@ -72,6 +73,8 @@ public final class Economy implements ArborMod {
         defineVault(context, cfg);
         maxWithdraw = Math.max(1, cfg.getInt("max-withdraw", 2304));
         sidebar = cfg.getBoolean("balance-sidebar", true);
+        // write the player's own file right after a purse change (one small file write); the receipts keep the purse right without it
+        flushPlayerSave = cfg.getBoolean("flush-player-save", true);
         int starterCoins = Math.max(0, cfg.getInt("starter-coins", 50));
         int starterBread = Math.max(0, cfg.getInt("starter-bread", 10));
         boolean starterBook = cfg.getBoolean("starter-book", true);
@@ -79,6 +82,7 @@ public final class Economy implements ArborMod {
         context.events().onPlayerJoin(p -> {
             Purse purse = new Purse(context.playerData(p.uuid()));
             if (purse.exists()) {
+                reconcile(p);   // a crash since the last save: the player's file decides
                 refreshSidebar(p);
                 return;
             }
@@ -94,6 +98,7 @@ public final class Economy implements ArborMod {
                 p.give("minecraft:writable_book", 1);
             }
             p.sendMessage("You lay a hand at your side to reassure yourself your coinpurse is still there. (commands: /balance, /deposit, /withdraw, /pay, /bank)");
+            reconcile(p);
             refreshSidebar(p);
             log.info("new player " + p.name() + ": purse created, starter kit given (" + starterCoins + " coins)");
         });
@@ -162,6 +167,31 @@ public final class Economy implements ArborMod {
         }
     }
 
+    // ---- the ledger: every purse change and read goes through it (see Ledger) ----
+
+    private Ledger ledger(Player p) {
+        Receipts receipts;
+        try {
+            receipts = new Receipts.InSave(ctx.playerSave(p));
+        } catch (LinkageError | UnsupportedOperationException e) {
+            receipts = Receipts.NONE;      // an Arbor before 0.9.0: the plain behaviour
+        }
+        return new Ledger(new Purse(ctx.playerData(p.uuid())), receipts, log, p.name(), flushPlayerSave);
+    }
+
+    /** The balance of an online player, after bringing purse and receipt in step. Throws if the record is unreadable. */
+    private long balanceOf(Player p) {
+        return ledger(p).balance();
+    }
+
+    private void reconcile(Player p) {
+        try {
+            ledger(p).balance();
+        } catch (RuntimeException e) {
+            log.info("purse of " + p.name() + " left as it is at join: " + e.getMessage());
+        }
+    }
+
     // ---- replies ----
 
     /** Replies and writes the same line to the server log (the real-server check reads the log). */
@@ -200,7 +230,7 @@ public final class Economy implements ArborMod {
         }
         String line;
         try {
-            line = Money.format(new Purse(ctx.playerData(p.uuid())).balance());
+            line = Money.format(balanceOf(p));
         } catch (IllegalStateException e) {
             line = "?";
         }
@@ -215,7 +245,7 @@ public final class Economy implements ArborMod {
 
     private void balance(CommandSender sender, Player p) {
         try {
-            long coins = new Purse(ctx.playerData(p.uuid())).balance();
+            long coins = balanceOf(p);
             say(sender, "You have " + Money.format(coins) + " in your coinpurse.");
             p.sendMessage(Text.literal("[Open the bank]").color("gold").runCommand("/bank")
                     .hover("Deposit, withdraw and pay with buttons"));
@@ -227,7 +257,7 @@ public final class Economy implements ArborMod {
     // ---- the money operations (shared by the commands and the bank screen) ----
 
     private void deposit(Player p, Integer requested, Consumer<String> reply) {
-        Purse purse = new Purse(ctx.playerData(p.uuid()));
+        Ledger purse = ledger(p);
         ItemView held = p.heldItem();
         if (held.isEmpty() || held.arborId().filter(COIN_ID::equals).isEmpty()) {
             reply.accept("Hold the coins you want to deposit in your main hand. (Only real coins count.)");
@@ -256,13 +286,25 @@ public final class Economy implements ArborMod {
             reply.accept("Your coinpurse cannot hold that many coins.");
             return;
         }
-        purse.set(after);                       // credit first: a crash never loses held coins...
-        int taken = p.shrinkHeld(amount);       // only the main-hand stack, which was checked to be real coins
-        if (taken != amount) {                  // ...and if the coins cannot all be taken, undo the credit
-            purse.set(before);
-            if (taken > 0) {
-                coin.give(p, taken);            // hand back what was taken
-            }
+        boolean done;
+        try {
+            // purse + receipt + hand change in this one call (one tick); undone together if the hand cannot give the coins up
+            done = purse.commit(after, true, () -> {
+                int taken = p.shrinkHeld(amount);   // only the main-hand stack, which was checked to be real coins
+                if (taken != amount) {
+                    if (taken > 0) {
+                        coin.give(p, taken);        // hand back what was taken
+                    }
+                    return false;
+                }
+                return true;
+            });
+        } catch (RuntimeException e) {
+            reply.accept("Could not take the coins from you; nothing was changed.");
+            log.info("deposit of " + amount + " by " + p.name() + " failed, purse restored: " + e);
+            return;
+        }
+        if (!done) {
             reply.accept("Could not take the coins from your hand; nothing was changed.");
             log.info("deposit of " + amount + " by " + p.name() + " refused: could not take coins from the held stack");
             return;
@@ -281,7 +323,7 @@ public final class Economy implements ArborMod {
             reply.accept("You can withdraw at most " + Money.format(maxWithdraw) + " at a time.");
             return;
         }
-        Purse purse = new Purse(ctx.playerData(p.uuid()));
+        Ledger purse = ledger(p);
         long before;
         try {
             before = purse.balance();
@@ -294,9 +336,15 @@ public final class Economy implements ArborMod {
                     + ". Coins you carry can be added with /deposit.");
             return;
         }
-        purse.set(before - amount);             // debit first: coins are never made twice
-        if (!coin.give(p, amount)) {
-            purse.set(before);
+        boolean done;
+        try {
+            done = purse.commit(before - amount, true, () -> coin.give(p, amount));   // debit + receipt + coins in one call (one tick)
+        } catch (RuntimeException e) {
+            reply.accept("Could not make the coins; nothing was changed.");
+            log.info("withdraw of " + amount + " by " + p.name() + " failed, purse restored: " + e);
+            return;
+        }
+        if (!done) {
             reply.accept("Could not make the coins; nothing was changed.");
             log.info("withdraw of " + amount + " by " + p.name() + " refused: the coin item could not be given");
             return;
@@ -322,7 +370,7 @@ public final class Economy implements ArborMod {
             reply.accept("You cannot pay yourself.");
             return;
         }
-        Purse payer = new Purse(ctx.playerData(from.uuid()));
+        Ledger payer = ledger(from);
         Purse payee = new Purse(ctx.playerData(toId));
         if (!payee.exists()) {
             reply.accept(toName + " has no coinpurse yet (they have not joined since this server got the economy mod).");
@@ -337,7 +385,8 @@ public final class Economy implements ArborMod {
             return;
         }
         try {
-            payeeBefore = payee.balance();
+            // an online payee is reconciled first (their purse may be ahead of or behind their saved player)
+            payeeBefore = ctx.server().player(toId).map(this::balanceOf).orElseGet(payee::balance);
         } catch (IllegalStateException e) {
             reply.accept(toName + "'s coinpurse record could not be read, so nothing was changed. Ask an admin.");
             log.info("purse of " + toName + " is unreadable, left as it is: " + e.getMessage());
@@ -355,11 +404,16 @@ public final class Economy implements ArborMod {
             reply.accept(toName + "'s coinpurse cannot hold that many coins.");
             return;
         }
-        payer.set(payerBefore - amount);        // debit first: coins are never made twice
+        // Debit first: a kill between the two writes loses the payment (small, never a duplicate). The debit is not
+        // coupled to the payer's items, so a lost player save does not send it back; if the credit fails it is undone.
+        // The credit is a plain write of the payee's coins: the ledger adopts it at their next read, on top of
+        // whatever their saved player says (the delta rule), so it survives their lost save too.
         try {
-            payee.set(payeeAfter);
+            payer.commit(payerBefore - amount, false, () -> {
+                payee.set(payeeAfter);
+                return true;
+            });
         } catch (RuntimeException e) {
-            payer.set(payerBefore);             // the credit failed: undo the debit
             reply.accept("Could not pay " + toName + "; nothing was changed.");
             log.info("payment from " + from.name() + " to " + toName + " failed and was undone: " + e.getMessage());
             return;
@@ -387,7 +441,7 @@ public final class Economy implements ArborMod {
     private UiScreen bankScreen(Player p, String status, String who, String amount) {
         String balance;
         try {
-            balance = Money.format(new Purse(ctx.playerData(p.uuid())).balance());
+            balance = Money.format(balanceOf(p));
         } catch (IllegalStateException e) {
             balance = "unreadable (ask an admin)";
         }
@@ -481,7 +535,7 @@ public final class Economy implements ArborMod {
     private void bankChat(Player p) {
         String balance;
         try {
-            balance = Money.format(new Purse(ctx.playerData(p.uuid())).balance());
+            balance = Money.format(balanceOf(p));
         } catch (IllegalStateException e) {
             balance = "an unreadable amount (ask an admin)";
         }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Crash safety (Arbor 0.9.0 or later): every purse change (`/deposit`, `/withdraw`, the bank screen, the Coin Vault, `/pay`) also stores a receipt in the player's own save (Arbor `PlayerSave`), and the player's file is written right after it, so a server kill between the purse file and the player's inventory save no longer duplicates (deposit) or loses (withdraw) coins; restoring an older world, a double crash, an upgrade from 0.3.0 purse files and a downgrade keep purse and coins together. A payment is not sent back by a lost save. On an older Arbor the behaviour is as in 0.3.0. New option `flush-player-save`.
+
 ## 0.3.0 (2026-12-15)
 
 - Known limit: a server crash between a purse write and the next world save can duplicate or lose the coins of a `/deposit` or
