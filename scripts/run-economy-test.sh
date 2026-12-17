@@ -181,7 +181,13 @@ echo "proof: a plain gold block is never a vault"
 echo "kill @e[type=item]" >&3
 cue break 2 0 0
 wait_for 'EconBot broke economy:vault at minecraft:overworld 2, -60, 0' 20
-echo "execute if entity @e[type=item,nbt={Item:{id:\"minecraft:gold_block\",components:{\"minecraft:custom_data\":{arbor_id:\"economy:vault\"}}}}] run say VAULT-DROP-OK" >&3
+# the "broke" log line comes before the drop is spawned, so ask again a few times (one ask right away raced the drop)
+for _ in 1 2 3 4 5 6; do
+  sleep 1
+  echo "execute if entity @e[type=item,nbt={Item:{id:\"minecraft:gold_block\",components:{\"minecraft:custom_data\":{arbor_id:\"economy:vault\"}}}}] run say VAULT-DROP-OK" >&3
+  sleep 1
+  grep -q 'VAULT-DROP-OK' "$LOG" && break
+done
 wait_for 'VAULT-DROP-OK' 20
 echo "execute if block 2 -60 0 minecraft:air run say VAULT-GONE" >&3
 wait_for 'VAULT-GONE' 20
