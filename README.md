@@ -102,21 +102,34 @@ It is an Arbor *virtual block*: the world holds an ordinary gold block, and Arbo
 | `coin-lore-1..3` | three lore lines |
 | `max-withdraw` | `2304` |
 | `balance-sidebar` | `true` (show each player's balance in their own sidebar) |
+| `flush-player-save` | `true` (write the player's file right after a purse change; the receipt keeps the purse right without it) |
 | `starter-coins` | `50` |
 | `starter-bread` | `10` |
 | `starter-book` | `true` |
 
 ## Data and safety
 
-`/pay` debits the payer first, then credits the payee, and undoes the debit if the credit fails; a payee whose record is unreadable or missing is refused and left alone. The data format is unchanged (`coins=<n>`).
+Each purse is `arbor-data/economy/players/<uuid>.properties` (`coins=<n>`, plus `seq`, `stamp` and `adopt` written by the
+crash-safety ledger; the released versions ignore those keys), written by Arbor's `DataStore` as temp file plus atomic
+rename. A record that cannot be parsed, or is negative, is never overwritten: the command fails and the file is left
+for you to look at. Deposits (the command, the bank screen and the Coin Vault) and withdrawals change the purse, a
+receipt and the player's items in one call; `/pay` debits the payer first, then credits the payee, and undoes the
+debit if the credit fails; a payee whose record is unreadable or missing is refused and left alone.
 
-Each purse is `arbor-data/economy/players/<uuid>.properties` (`coins=<n>`), written by
-Arbor's `DataStore` as temp file plus atomic rename. A record that cannot be parsed, or is
-negative, is never overwritten: the command fails and the file is left for you to look at.
-Deposits credit the purse first and then take the coins, and revert the credit if taking fails.
-Withdrawals debit first and refund if the give fails. A failure can lose nothing silently, and a
-crash between the two steps can at worst leave the player with the coins in both places for a
-moment (it cannot destroy coins).
+**Crash safety (needs Arbor 0.9.0 or later; older Arbor behaves as 0.3.0 did).** The purse file is written at once,
+but the game saves a player's items only at its next player save, so a crash in between used to duplicate coins
+after a deposit and lose them after a withdraw. Now every change also stores a receipt (`<number>.<balance>`) in
+the player's own save (a scoreboard tag `arbor:economy:purse:<n>.<balance>`, written together with the inventory),
+and the player's file is written right after the change (`flush-player-save`). On join and before each command
+the purse is compared with the receipt and the player's file decides: a purse that is ahead of the saved player goes
+back, one that is behind goes forward, so restoring an older world brings the purse back with the items. A
+missing receipt (the game does not copy tags to a respawned player) never means "revert": it is written again from
+the purse. A payment is not tied to the payer's items, so a lost player save never sends it back. Removing Arbor
+or the mod leaves the tag as an ordinary tag (`/tag <player> list`).
+Not covered: coins on the ground or in chests; with `flush-player-save=false` a change made before the player's first
+save after an upgrade, and a deposit followed by a payment before any save; a kill between the two writes of a
+`/pay` loses the payment for the payer (never a duplicate); a mod or player that edits purse files by hand while
+the player's save is lost is applied on top of the saved balance.
 
 ## If you remove the mod
 
