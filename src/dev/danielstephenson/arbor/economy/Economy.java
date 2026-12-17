@@ -17,6 +17,7 @@ import dev.danielstephenson.arbor.api.Text;
 import dev.danielstephenson.arbor.api.Ui;
 import dev.danielstephenson.arbor.api.VirtualBlockSpec;
 import dev.danielstephenson.arbor.api.VirtualBlockUse;
+import dev.danielstephenson.arbor.economy.api.EconomyApi;
 import dev.danielstephenson.arbor.api.UiScreen;
 import java.util.ArrayList;
 import java.util.List;
@@ -103,6 +104,8 @@ public final class Economy implements ArborMod {
             log.info("new player " + p.name() + ": purse created, starter kit given (" + starterCoins + " coins)");
         });
 
+        context.services().provide(EconomyApi.class, new EconomyService(this::ledger, context::playerData, context.server()::player,
+                id -> context.server().player(id).ifPresent(this::refreshSidebar), log));
         context.commands().register("balance", s -> withPlayer(s, p -> balance(s, p)));
         context.commands().command("deposit").optionalArgument("amount", ArgType.INTEGER)
                 .executes(s -> withPlayer(s, p -> deposit(p, optionalAmount(s), out(s))));
