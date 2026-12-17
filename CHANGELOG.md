@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0 (2026-12-17)
+
 - Crash safety (Arbor 0.9.0 or later): every purse change (`/deposit`, `/withdraw`, the bank screen, the Coin Vault, `/pay`) also stores a receipt in the player's own save (Arbor `PlayerSave`), and the player's file is written right after it, so a server kill between the purse file and the player's inventory save no longer duplicates (deposit) or loses (withdraw) coins; restoring an older world, a double crash, an upgrade from 0.3.0 purse files and a downgrade keep purse and coins together. A payment is not sent back by a lost save. On an older Arbor the behaviour is as in 0.3.0. New option `flush-player-save`.
 - New service `dev.danielstephenson.arbor.economy.api.EconomyApi` for other mods (`depends=economy`): `balance(Player)`, `buy(Player, price, giveItems)`, `sell(Player, price, takeItems)` and `transfer(Player, UUID, amount)`. The item move is a callback that runs together with the coin change, with the same crash safety as the commands; false or a throw puts the purse back. Refusals (insufficient, over the cap, unreadable purse, invalid amount, no purse, callback refused) change nothing.
 
