@@ -25,7 +25,8 @@ The coin is a real item with a name and lore. Hovering it in the inventory shows
 | `/pay <player> <amount>` | Give coins from your purse to another player (a tab-completed online player). Both of you get a confirmation; the payee also sees it above the hotbar. Refuses self-payment, a non-positive amount and not enough coins, each with the reason. |
 | `/bank` | Opens the coinpurse screen (Arbor 0.7.0 clients): your balance, buttons to deposit what you hold and withdraw 1, 10 or 64, and a name and amount to pay. The result shows on the screen. Without Arbor on the client it prints the balance and clickable `[Deposit held coins] [Withdraw 10] [Pay...]` in chat instead. |
 | `/econ [help]` | List the commands. |
-| `/econ createcurrency [n]` | Operators (level 2): conjure `n` coins (default 1). |
+| `/econ createcurrency [n]` | Operators (level 2): conjure `n` coins (default 1, at most `max-withdraw` at a time). |
+| `/econ vault` | Operators (level 2): get a Coin Vault item (it is also craftable, see [The Coin Vault](#the-coin-vault-a-virtual-block)). |
 
 Your balance is always visible: a sidebar line ("Coinpurse: 1,234 coins", only you see it) that updates after every change; set `balance-sidebar=false` if another mod needs the sidebar. Amounts print as `1 coin`, `1,234 coins` everywhere. `/withdraw` and `/pay` without arguments print their usage.
 
@@ -99,13 +100,16 @@ It is an Arbor *virtual block*: the world holds an ordinary gold block, and Arbo
 | `coin-stand-in` | `minecraft:gold_nugget` (the vanilla item the coin is built on) |
 | `coin-name` | `Gold Coin` |
 | `coin-model` | `minecraft:gold_nugget` (`item_model`; point at a resource-pack model if you have one) |
-| `coin-lore-1..3` | three lore lines |
+| `coin-lore-1` | `The currency of the Continent.` |
+| `coin-lore-2` | `Best kept in a coinpurse.` |
+| `coin-lore-3` | `useful commands: /balance /deposit /withdraw /pay /bank` |
 | `max-withdraw` | `2304` |
 | `balance-sidebar` | `true` (show each player's balance in their own sidebar) |
 | `flush-player-save` | `true` (write the player's file right after a purse change; the receipt keeps the purse right without it) |
 | `starter-coins` | `50` |
 | `starter-bread` | `10` |
 | `starter-book` | `true` |
+| `vault-drop-in-creative` | `false` (whether breaking a Coin Vault in creative mode drops the vault item) |
 
 ## For other mods
 
@@ -154,6 +158,8 @@ JAVA_HOME=<jdk 25> ARBOR_REPO=<arbor checkout> ./check.sh
 Builds the jar against Arbor, then starts a real 26.3 server in a scratch directory (port from
 `ARBOR_PORT`, default 25620; `ARBOR_TEST_REQUIRES=<version>` lets a pre-0.4.0 checkout load the mod for the run; `/deposit` also refuses a plain gold nugget) and drives the commands with the scripted bot: first join, deposit,
 withdraw, pay between two bots, the bank chat fallback, the sidebar line, refusals, restart persistence, op-only command, then a run with the mod removed.
+`ARBOR_REPO` defaults to `../arbor`, else `../mc-arbor`; `ARBOR_SKIP_SERVER=1` stops after the build. The unit checks alone
+run with `JAVA_HOME=<jdk 25> [ARBOR_REPO=<arbor checkout>] scripts/unit-test.sh`.
 
 ## Not ported (yet)
 
